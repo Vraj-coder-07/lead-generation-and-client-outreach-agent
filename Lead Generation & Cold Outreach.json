@@ -1,0 +1,808 @@
+{
+  "name": "Lead Generation & Cold Outreach",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Find leads and send cold emails",
+        "formDescription": "Describe what you sell and who to target. The workflow finds matching businesses, saves them to your Google Sheet and emails the ones with a public address.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Service you offer",
+              "fieldName": "service",
+              "placeholder": "e.g. Custom AI voice agent for call answering",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Service details and benefits",
+              "fieldType": "textarea",
+              "fieldName": "service_details",
+              "placeholder": "What problem it solves, key benefits, pricing hints (optional)"
+            },
+            {
+              "fieldLabel": "Target niche or industry",
+              "fieldName": "target_niche",
+              "placeholder": "e.g. Dental clinics",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Location",
+              "fieldName": "location",
+              "placeholder": "e.g. Delhi, India",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Number of leads (max 25)",
+              "fieldType": "number",
+              "fieldName": "lead_count",
+              "defaultValue": "10",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Your name",
+              "fieldName": "sender_name",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Your company",
+              "fieldName": "sender_company"
+            },
+            {
+              "fieldLabel": "Your website or portfolio",
+              "fieldName": "sender_website"
+            },
+            {
+              "fieldLabel": "Your contact details (phone or email)",
+              "fieldName": "sender_contact"
+            }
+          ]
+        },
+        "options": {
+          "appendAttribution": false,
+          "path": "lead-gen-cold-outreach",
+          "respondWithOptions": {
+            "values": {
+              "formSubmittedText": "Got it. Leads will appear in your Google Sheet over the next few minutes, and emails go out automatically."
+            }
+          }
+        }
+      },
+      "id": "6f474225-5ab8-4411-b05b-f12eca0a2c33",
+      "name": "Lead Request Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "8e55039b-e860-4232-886d-d41cda55cf51"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "17vgn7AV-usBOGnnJSAlK9GlQbThQPjfnVk_WcRtm4so"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gid=0",
+          "cachedResultName": "Sheet1"
+        },
+        "options": {}
+      },
+      "id": "3e3abeaf-9218-48fd-bebf-b19451737e8a",
+      "name": "Read Existing Leads",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        272,
+        128
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "lwH9S11gDZ6fLQTL",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Find {{ Math.min(Number($('Lead Request Form').first().json.lead_count) || 10, 25) }} new leads.\n\nService offered: {{ $('Lead Request Form').first().json.service }}\nService details: {{ $('Lead Request Form').first().json.service_details || 'not given' }}\nTarget niche: {{ $('Lead Request Form').first().json.target_niche }}\nLocation: {{ $('Lead Request Form').first().json.location }}\n\nSender signature:\nName: {{ $('Lead Request Form').first().json.sender_name }}\nCompany: {{ $('Lead Request Form').first().json.sender_company || '' }}\nWebsite: {{ $('Lead Request Form').first().json.sender_website || '' }}\nContact: {{ $('Lead Request Form').first().json.sender_contact || '' }}\n\nSkip these websites, they are already in the sheet: {{ $('Read Existing Leads').all().map(i => i.json.website).filter(w => w).join(', ') || 'none' }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are a B2B lead researcher and cold email writer.\n\nTools:\n- web_search: find real businesses matching the niche and location, plus their directory listings and contact pages.\n- scrape_page: read a company's website, contact or about page to find a published email, phone and decision maker.\n\nRules for leads:\n- Only real, currently operating small or mid-size businesses that plausibly need the service. Skip large enterprises.\n- Only record an email address you actually saw published on a public page. NEVER guess or construct an address. If none is published, set email to an empty string.\n- Collect company_name, contact_name (decision maker if public, else empty), role, email, phone, website, location, industry, a one-line fit_reason, and the source URL where you found the details.\n- Do not return a company whose website is in the skip list.\n\nRules for each email (write one per lead, even without an email address):\n- email_subject: under 8 words, specific and personal, no clickbait or ALL CAPS.\n- email_body: plain text, 80-140 words. Open with something specific about their business, name one concrete problem, explain how the service solves it with one clear benefit, and end with one low-pressure call to action (a quick 15-minute call).\n- Sign off with the sender signature given in the request.\n- End with: \"If this isn't relevant, just reply and I won't reach out again.\"\n- Never invent facts, results, clients or prices.\n\nReturn only the structured leads list. If you find fewer leads than requested, return what you found.",
+          "maxIterations": 40
+        }
+      },
+      "id": "4f46f0cc-ece2-40ce-bb8e-82e417e859e1",
+      "name": "Find Leads and Draft Emails",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        624,
+        128
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "claude-sonnet-5",
+          "cachedResultName": "Claude Sonnet 5"
+        },
+        "options": {
+          "maxTokensToSample": 16000
+        }
+      },
+      "id": "378a9741-b8cf-4825-aa0b-6f3cd331ffe4",
+      "name": "Claude Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        496,
+        352
+      ],
+      "credentials": {
+        "anthropicApi": {
+          "id": null,
+          "name": "Gateway credits",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Search the web for businesses, directories and contact pages. Input a focused search query.",
+        "query": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('query', 'Focused web search query, e.g. \"dental clinic Delhi contact email\"') }}",
+        "additionalParameters": {
+          "country": "ALL"
+        }
+      },
+      "id": "91f41880-e527-4927-987d-60496b970fa8",
+      "name": "web_search",
+      "type": "@brave/n8n-nodes-brave-search.braveSearchTool",
+      "typeVersion": 1.1,
+      "position": [
+        624,
+        352
+      ],
+      "credentials": {
+        "braveSearchApi": {
+          "id": null,
+          "name": "Gateway credits",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Read the full text of one web page (e.g. a company contact or about page) to find published emails, phone numbers and decision makers.",
+        "operation": "scrape",
+        "url": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('url', 'Full https URL of the page to read') }}",
+        "scrapeOptions": {
+          "options": {
+            "formats": {
+              "format": [
+                {}
+              ]
+            },
+            "headers": {},
+            "onlyMainContent": false
+          }
+        },
+        "requestOptions": {}
+      },
+      "id": "b9bba1b1-bf5d-4e70-91a9-f8cced2809bd",
+      "name": "scrape_page",
+      "type": "@mendable/n8n-nodes-firecrawl.firecrawlTool",
+      "typeVersion": 1,
+      "position": [
+        752,
+        352
+      ],
+      "credentials": {
+        "firecrawlApi": {
+          "id": null,
+          "name": "Gateway credits",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"leads\": [\n    {\n      \"company_name\": \"Example Dental Clinic\",\n      \"contact_name\": \"Dr. A Sharma\",\n      \"role\": \"Founder\",\n      \"email\": \"info@example.com\",\n      \"phone\": \"+91 90000 00000\",\n      \"website\": \"https://www.example.com\",\n      \"location\": \"Delhi, India\",\n      \"industry\": \"Dental clinic\",\n      \"fit_reason\": \"Closed on Sundays, so weekend calls go unanswered.\",\n      \"source\": \"https://www.example.com/contact\",\n      \"email_subject\": \"Missed calls at Example Dental\",\n      \"email_body\": \"Hi Dr. Sharma, ...\"\n    }\n  ]\n}"
+      },
+      "id": "293ca01b-7d8c-4873-8c16-2bc442efd87b",
+      "name": "Leads Output",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        880,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "output.leads",
+        "options": {}
+      },
+      "id": "ef79fdf4-7dff-4c15-9005-5dc3f09d77ae",
+      "name": "Split Leads",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        1088,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('Read Existing Leads').all().some(r => (r.json.website && $json.website && String(r.json.website).toLowerCase().replace(/\\/+$/, '') === String($json.website).toLowerCase().replace(/\\/+$/, '')) || (r.json.email && $json.email && String(r.json.email).toLowerCase() === String($json.email).toLowerCase())) }}",
+              "rightValue": false,
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "53069daf-12e2-419b-9a38-e2c97c51e68d",
+      "name": "New Leads Only",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        1312,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "maxItems": "={{ Math.min(Number($('Lead Request Form').first().json.lead_count) || 10, 25) }}"
+      },
+      "id": "c5fb5ed2-9e46-413e-995f-cf406be48f54",
+      "name": "Cap at Requested Count",
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        1536,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.email }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "993e1908-e536-4635-b1e8-0f4c7797ab96",
+      "name": "Has Public Email",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        800,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.email }}",
+        "subject": "={{ $json.email_subject }}",
+        "emailType": "text",
+        "message": "={{ $json.email_body }}",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "={{ $('Lead Request Form').first().json.sender_name }}"
+        }
+      },
+      "id": "3d21c757-0a8f-4df1-87de-b789ad23da7f",
+      "name": "Send Cold Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1024,
+        224
+      ],
+      "webhookId": "85e748c5-1269-4cf2-a026-bbd28e96dd55",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "BHkTc7cdGIzRk4ia",
+          "name": "Gmail account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "status-markSent",
+              "name": "email_status",
+              "value": "Sent",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "79170d98-5051-40e8-a2e6-25d689eab4d5",
+      "name": "Mark Sent",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1248,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "17vgn7AV-usBOGnnJSAlK9GlQbThQPjfnVk_WcRtm4so"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gid=0",
+          "cachedResultName": "Sheet1"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "company_name": "={{ $('Has Public Email').item.json.company_name || '' }}",
+            "contact_name": "={{ $('Has Public Email').item.json.contact_name || '' }}",
+            "role": "={{ $('Has Public Email').item.json.role || '' }}",
+            "email": "={{ $('Has Public Email').item.json.email || '' }}",
+            "phone": "={{ $('Has Public Email').item.json.phone || '' }}",
+            "website": "={{ $('Has Public Email').item.json.website || '' }}",
+            "location": "={{ $('Has Public Email').item.json.location || '' }}",
+            "industry": "={{ $('Has Public Email').item.json.industry || '' }}",
+            "service_pitched": "={{ $('Lead Request Form').first().json.service }}",
+            "fit_reason": "={{ $('Has Public Email').item.json.fit_reason || '' }}",
+            "source": "={{ $('Has Public Email').item.json.source || '' }}",
+            "email_status": "={{ $json.email_status }}"
+          },
+          "schema": [
+            {
+              "id": "company_name",
+              "displayName": "company_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "contact_name",
+              "displayName": "contact_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "role",
+              "displayName": "role",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "website",
+              "displayName": "website",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "location",
+              "displayName": "location",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "industry",
+              "displayName": "industry",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "service_pitched",
+              "displayName": "service_pitched",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "fit_reason",
+              "displayName": "fit_reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email_status",
+              "displayName": "email_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "d5533074-26a0-403d-aa4a-18b158679f38",
+      "name": "Save Lead to Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1472,
+        320
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "lwH9S11gDZ6fLQTL",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "status-markFailed",
+              "name": "email_status",
+              "value": "Failed",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "68abf954-9109-46e8-a3f7-0d787b65b04c",
+      "name": "Mark Failed",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1248,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "status-markNoEmail",
+              "name": "email_status",
+              "value": "No email found",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "70d8a32e-6832-4730-aadd-84251f92eaa1",
+      "name": "Mark No Email",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1248,
+        512
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Lead Request Form": {
+      "main": [
+        [
+          {
+            "node": "Read Existing Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Existing Leads": {
+      "main": [
+        [
+          {
+            "node": "Find Leads and Draft Emails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Leads and Draft Emails": {
+      "main": [
+        [
+          {
+            "node": "Split Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Find Leads and Draft Emails",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "web_search": {
+      "ai_tool": [
+        [
+          {
+            "node": "Find Leads and Draft Emails",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "scrape_page": {
+      "ai_tool": [
+        [
+          {
+            "node": "Find Leads and Draft Emails",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leads Output": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Find Leads and Draft Emails",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Leads": {
+      "main": [
+        [
+          {
+            "node": "New Leads Only",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New Leads Only": {
+      "main": [
+        [
+          {
+            "node": "Cap at Requested Count",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cap at Requested Count": {
+      "main": [
+        [
+          {
+            "node": "Has Public Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Public Email": {
+      "main": [
+        [
+          {
+            "node": "Send Cold Email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark No Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Cold Email": {
+      "main": [
+        [
+          {
+            "node": "Mark Sent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Sent": {
+      "main": [
+        [
+          {
+            "node": "Save Lead to Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Failed": {
+      "main": [
+        [
+          {
+            "node": "Save Lead to Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark No Email": {
+      "main": [
+        [
+          {
+            "node": "Save Lead to Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "ae11f984-46c4-4ea6-88b5-dcdde85dfe91",
+  "meta": {
+    "instanceId": "6bd40e879f79ae8304ec0dae6d5a92edfccc3600e21853d7eeca7900015685bc"
+  },
+  "nodeGroups": [
+    {
+      "id": "b4210f8a-8638-4442-9914-df2c313fe5e6",
+      "name": "Find new prospects",
+      "nodeIds": [
+        "3e3abeaf-9218-48fd-bebf-b19451737e8a",
+        "4f46f0cc-ece2-40ce-bb8e-82e417e859e1",
+        "378a9741-b8cf-4825-aa0b-6f3cd331ffe4",
+        "91f41880-e527-4927-987d-60496b970fa8",
+        "b9bba1b1-bf5d-4e70-91a9-f8cced2809bd",
+        "293ca01b-7d8c-4873-8c16-2bc442efd87b",
+        "ef79fdf4-7dff-4c15-9005-5dc3f09d77ae",
+        "53069daf-12e2-419b-9a38-e2c97c51e68d",
+        "c5fb5ed2-9e46-413e-995f-cf406be48f54"
+      ],
+      "description": "Researches businesses in the chosen niche and location, drafts one email each, and drops any already in the sheet"
+    },
+    {
+      "id": "d669c930-73e6-469f-bf90-64fa0a9485e6",
+      "name": "Email and log leads",
+      "nodeIds": [
+        "993e1908-e536-4635-b1e8-0f4c7797ab96",
+        "3d21c757-0a8f-4df1-87de-b789ad23da7f",
+        "79170d98-5051-40e8-a2e6-25d689eab4d5",
+        "68abf954-9109-46e8-a3f7-0d787b65b04c",
+        "70d8a32e-6832-4730-aadd-84251f92eaa1",
+        "d5533074-26a0-403d-aa4a-18b158679f38"
+      ],
+      "description": "Emails leads with a public address, then records every lead in the sheet as Sent, Failed or No email found"
+    }
+  ],
+  "id": "RVEyhXUhp5UKLQYe",
+  "tags": []
+}
